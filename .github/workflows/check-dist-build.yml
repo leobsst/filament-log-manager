@@ -1,0 +1,83 @@
+name: Check dist build
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'resources/js/**'
+      - 'resources/dist/**'
+      - 'bin/build.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/check-dist-build.yml'
+  pull_request:
+    paths:
+      - 'resources/js/**'
+      - 'resources/dist/**'
+      - 'bin/build.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/check-dist-build.yml'
+
+concurrency:
+  group: check-dist-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-dist:
+    # Pushes rebuild and commit resources/dist themselves. Pull requests from this
+    # repository are already covered by the push event on their branch, so only
+    # pull requests from forks (which cannot be pushed to) are checked here.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build assets
+        run: npm run build
+
+      - name: Commit resources/dist if it changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$(git status --porcelain -- resources/dist)" ]; then
+            echo "resources/dist is already up to date."
+            exit 0
+          fi
+
+          git status --short -- resources/dist
+
+          if [ "$EVENT_NAME" != "push" ]; then
+            echo "::error::resources/dist is out of date and cannot be updated automatically on a pull request from a fork. Run 'npm ci && npm run build' and commit resources/dist/."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- resources/dist
+          git commit -m "📦️ chore: rebuild resources/dist"
+
+          if ! git push origin "HEAD:$BRANCH"; then
+            echo "::error::resources/dist is out of date and the CI could not push the rebuilt files to '$BRANCH'. Run 'npm ci && npm run build' and commit resources/dist/."
+            exit 1
+          fi
+
+          echo "::notice::resources/dist was rebuilt and pushed to '$BRANCH'."
