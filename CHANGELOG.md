@@ -2,6 +2,10 @@
 
 All notable changes to `filament-log-manager` will be documented in this file.
 
+## v1.0.6 - 2026-12-01
+
+**Full Changelog**: https://github.com/leobsst/filament-log-manager/compare/v1.0.5...v1.0.6
+
 ## v1.0.5 - 2026-12-01
 
 **Full Changelog**: https://github.com/leobsst/filament-log-manager/compare/v1.0.4...v1.0.5
